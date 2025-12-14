@@ -1,5 +1,6 @@
 import pygame
 import sys
+from ai import GomokuAI
 
 # --- 全局配置参数 ---
 SCREEN_WIDTH = 720  # 窗口宽度
@@ -110,6 +111,11 @@ class GomokuGame:
         # 初始化逻辑层
         self.board = GomokuBoard()
 
+        # --- 新增：初始化 AI ---
+        # 假设 AI 执白棋 (2)，玩家执黑棋 (1)
+        self.ai_player = GomokuAI(color=2)
+        self.is_pve = True  # 开启人机模式开关
+
     def draw_board(self):
         """绘制棋盘背景和网格"""
         self.screen.fill(COLOR_BG)
@@ -169,8 +175,35 @@ class GomokuGame:
         col = round((x - MARGIN) / CELL_SIZE)
         row = round((y - MARGIN) / CELL_SIZE)
 
-        # 调用逻辑层落子
-        self.board.move(row, col)
+        # 1. 玩家落子 (黑棋)
+        if self.board.current_player == 1:
+            if self.board.move(row, col):  # 如果落子成功
+                # 检查玩家是否赢了
+                if self.board.game_over: return
+
+                # 2. 如果是人机模式，轮到 AI 行动 (白棋)
+                if self.is_pve:
+                    # 为了不卡住界面，最好画一下玩家的子再思考，但简单起见先直接算
+                    # 可以在这里加个 pygame.display.flip() 强制刷新一下屏幕
+                    self.draw_pieces()
+                    pygame.display.flip()
+
+                    self.ai_move()
+
+    def ai_move(self):
+        """执行 AI 落子逻辑"""
+        print("AI is thinking...")  # 控制台提示
+
+        # 获取最佳位置
+        move = self.ai_player.get_best_move(self.board.grid)
+
+        if move:
+            row, col = move
+            self.board.move(row, col)
+            print(f"AI moved to {move}")
+
+
+
 
     def run(self):
         """主循环"""
