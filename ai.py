@@ -1,10 +1,10 @@
 import math
 
 # --- 评分权重表 ---
-SCORE_FIVE = 100000
-SCORE_LIVE_FOUR = 10000
-SCORE_DEAD_FOUR = 1000
-SCORE_LIVE_THREE = 1000
+SCORE_FIVE = 10000000  # 赢是天大的事
+SCORE_LIVE_FOUR = 1000000 # 活四≈赢
+SCORE_DEAD_FOUR = 100000  # 冲四也很危险
+SCORE_LIVE_THREE = 100000 # 活三和冲四威胁度相当，必须堵！
 SCORE_LIVE_TWO = 100
 
 
@@ -47,7 +47,7 @@ class GomokuAI:
                 if board_grid[r][c] != 0:  # 如果这里有子
                     # 检查它周围邻居
                     for dr, dc in directions:
-                        for k in range(1, 3):  # 范围 1-2 格
+                        for k in range(1, 2):  # 范围 1-2 格
                             nr, nc = r + dr * k, c + dc * k
                             if 0 <= nr < self.grid_size and 0 <= nc < self.grid_size:
                                 if board_grid[nr][nc] == 0 and (nr, nc) not in considered:
@@ -177,17 +177,57 @@ class GomokuAI:
         return total_score
 
     def evaluate_line(self, line, player):
-        """(逻辑同上一阶段，略微调整权重)"""
+        """
+        精细化评分：增加对'跳三'、'跳四'的检测
+        """
         s = "".join(map(str, line))
         p = str(player)
+        o = str(3 - player)  # 对手
+
         score = 0
+
+        # --- 必胜棋型 ---
         if p * 5 in s:
-            score += SCORE_FIVE
-        elif "0" + p * 4 + "0" in s:
-            score += SCORE_LIVE_FOUR
-        elif "0" + p * 3 + "0" in s:
-            score += SCORE_LIVE_THREE
-        # ... 其他判定保持上一阶段逻辑即可
+            return SCORE_FIVE
+
+        # --- 活四 (011110) ---
+        # 这种棋形基本等于赢了
+        if "0" + p * 4 + "0" in s:
+            return SCORE_LIVE_FOUR
+
+        # --- 冲四 (011112, 211110, 10111, 11011...) ---
+        # 只要能连成5个，且没被两头堵死，就是冲四
+        # 简单逻辑：有4个子，且两头不全是对手
+        # 更严谨的写法是把所有冲四情况列出来
+        dead_4_patterns = [
+            p * 4 + "0", "0" + p * 4,  # 连四
+            p + "0" + p * 3, p * 3 + "0" + p, p * 2 + "0" + p * 2  # 跳四 (10111, 11101, 11011)
+        ]
+        for pat in dead_4_patterns:
+            if pat in s:
+                score += SCORE_DEAD_FOUR
+
+        # --- 活三 (01110, 010110, 011010) ---
+        # 这是很多 AI 显得笨的关键。活三如果不堵，下一手就是活四(必胜)。
+        live_3_patterns = [
+            "0" + p * 3 + "0",  # 连活三
+            "0" + p + "0" + p * 2 + "0",  # 跳活三 (1011)
+            "0" + p * 2 + "0" + p + "0"  # 跳活三 (1101)
+        ]
+        for pat in live_3_patterns:
+            if pat in s:
+                score += SCORE_LIVE_THREE
+
+        # --- 活二 ---
+        live_2_patterns = [
+            "0" + p * 2 + "0",
+            "0" + p + "0" + p + "0",
+            "0" + p + "00" + p + "0"
+        ]
+        for pat in live_2_patterns:
+            if pat in s:
+                score += SCORE_LIVE_TWO
+
         return score
 
     def check_winner_fast(self, board):
